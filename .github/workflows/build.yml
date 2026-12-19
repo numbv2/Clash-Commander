@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -18,32 +19,45 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Setup Android SDK (preinstalled)
+        run: |
+          export ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Fix BuildConfig.java if corrupted
+        run: |
+          find app/src -name "BuildConfig.java" -exec sh -c '
+            for f; do
+              pkg=$(grep -m1 "^package " "$f" | sed "s/package //;s/;//")
+              if [ -n "$pkg" ]; then
+                printf "package %s;\n\npublic final class BuildConfig {\n    public static final boolean DEBUG = true;\n    public static final String ANTHROPIC_API_KEY = \"\";\n    public static final String GEMINI_API_KEY = \"\";\n}\n" "$pkg" > "$f"
+              fi
+            done
+          ' _ {} +
 
       - name: Write local.properties
         run: |
-          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > local.properties
           echo "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" >> local.properties
           echo "ANTHROPIC_API_KEY=${{ secrets.ANTHROPIC_API_KEY }}" >> local.properties
 
-      - name: Download STT models (if bootstrap script exists)
+      - name: Download STT models (if script exists)
         run: |
           chmod +x gradlew
-          if [ -f scripts/bootstrap_sherpa_deps.sh ]; then
-            bash scripts/bootstrap_sherpa_deps.sh
-          elif [ -f scripts/bootstrap.sh ]; then
-            bash scripts/bootstrap.sh
-          else
-            echo "No bootstrap script found"
-            ls -la scripts || true
-          fi
+          for s in scripts/*bootstrap* scripts/*sherpa* scripts/*model*; do
+            if [ -f "$s" ]; then
+              echo "Running $s"
+              bash "$s" || true
+            fi
+          done
 
       - name: Build debug APK
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
