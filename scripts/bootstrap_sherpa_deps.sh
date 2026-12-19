@@ -69,7 +69,6 @@ extract_zipformer() {
 
   echo "EXTR: zipformer model files"
   tar -xjf "$tarball" -C "$TMP_DIR"
-  # Finde alle benötigten Dateien rekursiv
   for f in "${required[@]}"; do
     local found
     found="$(find "$TMP_DIR" -type f -name "$f" | head -n 1)"
@@ -85,7 +84,6 @@ extract_android_jni() {
   local tarball="$1"
   local dest="$2"
 
-  # Prüfe, ob die benötigten Libs schon da sind
   if [[ -s "$dest/libonnxruntime.so" ]] && \
      [[ -s "$dest/libsherpa-onnx-jni.so" ]]; then
     echo "OK : JNI libs already present"
@@ -97,7 +95,6 @@ extract_android_jni() {
 
   local found=0
   while IFS= read -r -d '' sofile; do
-    # Nur arm64-v8a-Libs nehmen
     if [[ "$sofile" == *"arm64-v8a"* ]]; then
       cp -f "$sofile" "$dest/"
       found=$((found + 1))
