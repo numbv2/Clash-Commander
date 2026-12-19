@@ -19,25 +19,42 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Install system dependencies
+      - name: Download Sherpa-ONNX deps directly
         run: |
-          sudo apt-get update
-          sudo apt-get install -y bzip2
+          set -e
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          mkdir -p app/src/main/assets/sherpa-onnx-zipformer-en-2023-04-01
 
-      - name: Download STT models (explicit)
-        run: |
-          chmod +x gradlew
-          if [ -f scripts/bootstrap_sherpa_deps.sh ]; then
-            bash scripts/bootstrap_sherpa_deps.sh
-          else
-            echo "ERROR: bootstrap_sherpa_deps.sh nicht gefunden"
-            exit 1
-          fi
-          echo "--- Prüfe Modelldateien ---"
-          ls -lh app/src/main/assets/sherpa-onnx-zipformer-en-2023-04-01/
+          echo "--- JNI libs (v1.13.5) ---"
+          curl -fL -o /tmp/sherpa-android.tar.bz2 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.5/sherpa-onnx-v1.13.5-android.tar.bz2
+          tar -xjf /tmp/sherpa-android.tar.bz2 -C /tmp
+          find /tmp -type f -path "*arm64-v8a*" -name "*.so" \
+            -exec cp -f {} app/src/main/jniLibs/arm64-v8a/ \;
+
+          echo "--- Zipformer model ---"
+          curl -fL -o /tmp/zipformer.tar.bz2 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-en-2023-04-01.tar.bz2
+          tar -xjf /tmp/zipformer.tar.bz2 -C /tmp
+          for f in encoder-epoch-99-avg-1.int8.onnx \
+                   decoder-epoch-99-avg-1.int8.onnx \
+                   joiner-epoch-99-avg-1.int8.onnx \
+                   tokens.txt bpe.model; do
+            find /tmp -type f -name "$f" -exec cp -f {} app/src/main/assets/sherpa-onnx-zipformer-en-2023-04-01/ \;
+          done
+
+          echo "--- Silero VAD ---"
+          curl -fL -o app/src/main/assets/silero_vad.onnx \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+
+          echo "--- Verify ---"
           ls -lh app/src/main/jniLibs/arm64-v8a/
-          test -f app/src/main/assets/sherpa-onnx-zipformer-en-2023-04-01/encoder-epoch-99-avg-1.int8.onnx
+          ls -lh app/src/main/assets/sherpa-onnx-zipformer-en-2023-04-01/
+          test -f app/src/main/jniLibs/arm64-v8a/libonnxruntime.so
           test -f app/src/main/jniLibs/arm64-v8a/libsherpa-onnx-jni.so
+          test -f app/src/main/assets/sherpa-onnx-zipformer-en-2023-04-01/encoder-epoch-99-avg-1.int8.onnx
+          test -f app/src/main/assets/sherpa-onnx-zipformer-en-2023-04-01/tokens.txt
+          test -f app/src/main/assets/silero_vad.onnx
 
       - name: Write local.properties
         run: |
