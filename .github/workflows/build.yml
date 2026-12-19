@@ -22,25 +22,27 @@ jobs:
       - name: Download Sherpa-ONNX deps directly
         run: |
           set -e
+          rm -rf /tmp/sherpa
+          mkdir -p /tmp/sherpa
           mkdir -p app/src/main/jniLibs/arm64-v8a
           mkdir -p app/src/main/assets/sherpa-onnx-zipformer-en-2023-04-01
 
-          echo "--- JNI libs (v1.13.5) ---"
-          curl -fL -o /tmp/sherpa-android.tar.bz2 \
-            https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.5/sherpa-onnx-v1.13.5-android.tar.bz2
-          tar -xjf /tmp/sherpa-android.tar.bz2 -C /tmp
-          find /tmp -type f -path "*arm64-v8a*" -name "*.so" \
+          echo "--- JNI libs (v2.0.4) ---"
+          curl -fL -o /tmp/sherpa/sherpa-android.tar.bz2 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-v2.0.4-android.tar.bz2
+          tar -xjf /tmp/sherpa/sherpa-android.tar.bz2 -C /tmp/sherpa
+          find /tmp/sherpa -type f -path "*arm64-v8a*" -name "*.so" \
             -exec cp -f {} app/src/main/jniLibs/arm64-v8a/ \;
 
           echo "--- Zipformer model ---"
-          curl -fL -o /tmp/zipformer.tar.bz2 \
+          curl -fL -o /tmp/sherpa/zipformer.tar.bz2 \
             https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-en-2023-04-01.tar.bz2
-          tar -xjf /tmp/zipformer.tar.bz2 -C /tmp
+          tar -xjf /tmp/sherpa/zipformer.tar.bz2 -C /tmp/sherpa
           for f in encoder-epoch-99-avg-1.int8.onnx \
                    decoder-epoch-99-avg-1.int8.onnx \
                    joiner-epoch-99-avg-1.int8.onnx \
                    tokens.txt bpe.model; do
-            find /tmp -type f -name "$f" -exec cp -f {} app/src/main/assets/sherpa-onnx-zipformer-en-2023-04-01/ \;
+            find /tmp/sherpa -type f -name "$f" -exec cp -f {} app/src/main/assets/sherpa-onnx-zipformer-en-2023-04-01/ \;
           done
 
           echo "--- Silero VAD ---"
